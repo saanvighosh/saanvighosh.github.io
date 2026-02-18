@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Neurosurgery Simulation</title>
+  <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+</head>
+
+<body>
+
+<a-scene background="color: #1c1f2b">
+<!-- ================= UI PANEL ================= -->
+	<a-entity id="uiPanel" position="0 2.8 -3">
+
+	  <!-- Background Panel -->
+	  <a-plane width="2.5"
+			   height="1.2"
+			   color="#111"
+			   opacity="0.85">
+	  </a-plane>
+
+	  <!-- Title -->
+	  <a-text value="Neurosurgery Simulator"
+			  position="-1.15 0.4 0.01"
+			  color="#00ffff"
+			  width="4">
+	  </a-text>
+
+	  <!-- Scalpel Status -->
+	  <a-text id="scalpelStatus"
+			  value="Scalpel: Not Equipped"
+			  position="-1.15 0.1 0.01"
+			  color="#ff5555"
+			  width="4">
+	  </a-text>
+
+	  <!-- Operation Status -->
+	  <a-text id="operationStatus"
+			  value="Status: Awaiting Procedure"
+			  position="-1.15 -0.2 0.01"
+			  color="#ffffff"
+			  width="4">
+	  </a-text>
+
+	  <!-- Reset Button -->
+	  <a-box id="resetButton"
+			 class="clickable"
+			 position="0 -0.55 0.02"
+			 depth="0.1"
+			 height="0.25"
+			 width="1"
+			 color="#444">
+	  </a-box>
+
+	  <a-text value="RESET"
+			  position="-0.25 -0.6 0.05"
+			  color="#ffffff"
+			  width="2">
+	  </a-text>
+
+	</a-entity>
+
+  <!-- Lighting -->
+  <a-light type="ambient" intensity="0.6"></a-light>
+  <a-light type="directional" position="0 4 3" intensity="1.2"></a-light>
+
+  <!-- Camera -->
+  <a-entity id="cameraRig" camera look-controls position="0 1.6 4">
+    <a-cursor 
+        color="yellow"
+        raycaster="objects: .clickable"
+        fuse="false">
+    </a-cursor>
+  </a-entity>
+
+  <!-- Floor -->
+  <a-plane rotation="-90 0 0"
+           width="20"
+           height="20"
+           color="#2f2f44">
+  </a-plane>
+
+  <!-- Operating Table -->
+  <a-box position="0 0.5 0"
+         depth="2"
+         height="0.3"
+         width="1"
+         color="#555">
+  </a-box>
+
+  <!-- ================= PATIENT ================= -->
+  <a-entity id="patient" position="0 1.1 0">
+
+    <!-- Brain (hidden initially) -->
+    <a-sphere id="brain"
+              radius="0.4"
+              color="#ff4d6d"
+              material="opacity: 0; transparent: true"
+              animation__pulse="property: scale;
+                                to: 1.1 1.1 1.1;
+                                dir: alternate;
+                                dur: 800;
+                                loop: true">
+    </a-sphere>
+
+    <!-- Skull -->
+    <a-sphere id="skull"
+              class="clickable"
+              radius="0.55"
+              color="#ffffff"
+              skull-interaction>
+    </a-sphere>
+
+  </a-entity>
+
+  <!-- ================= SCALPEL ================= -->
+  <a-box id="scalpel"
+         class="clickable"
+         position="-1 1.2 1"
+         depth="0.05"
+         height="0.05"
+         width="0.4"
+         rotation="0 30 -20"
+         color="#777"
+         scalpel-tool>
+  </a-box>
+
+</a-scene>
+
+<script>
+
+let scalpelEquipped = false;
+
+/* ================= UI REFERENCES ================= */
+
+const scalpelStatus = document.querySelector('#scalpelStatus');
+const operationStatus = document.querySelector('#operationStatus');
+const resetButton = document.querySelector('#resetButton');
+
+/* ================= SCALPEL PICKUP ================= */
+
+AFRAME.registerComponent('scalpel-tool', {
+  init: function () {
+
+    const scalpel = this.el;
+    const camera = document.querySelector('#cameraRig');
+
+    scalpel.addEventListener('click', function () {
+
+      if (!scalpelEquipped) {
+
+        scalpelEquipped = true;
+
+        // Attach scalpel to camera
+        scalpel.setAttribute('position', '0.3 -0.3 -0.8');
+        scalpel.setAttribute('rotation', '0 0 -30');
+        camera.appendChild(scalpel);
+
+        // ✅ UI Update
+        if (scalpelStatus) {
+          scalpelStatus.setAttribute('value', 'Scalpel: Equipped');
+          scalpelStatus.setAttribute('color', '#00ff88');
+        }
+
+        if (operationStatus) {
+          operationStatus.setAttribute('value', 'Status: Ready to Incise');
+        }
+
+      }
+    });
+  }
+});
+
+
+/* ================= SKULL INTERACTION ================= */
+
+AFRAME.registerComponent('skull-interaction', {
+  init: function () {
+
+    const skull = this.el;
+    const brain = document.querySelector('#brain');
+    let opened = false;
+
+    skull.addEventListener('click', function () {
+
+      if (!scalpelEquipped || opened) return;
+
+      opened = true;
+
+      // Lift skull
+      skull.setAttribute('animation__lift', {
+        property: 'position',
+        to: '0 1 0',
+        dur: 1000,
+        easing: 'easeOutCubic'
+      });
+
+      // Fade skull
+      skull.setAttribute('animation__fade', {
+        property: 'material.opacity',
+        to: 0,
+        dur: 1000
+      });
+
+      // Reveal brain
+      brain.setAttribute('animation__reveal', {
+        property: 'material.opacity',
+        to: 1,
+        dur: 800,
+        delay: 400
+      });
+
+      // ✅ UI Update
+      if (operationStatus) {
+        operationStatus.setAttribute('value', 'Status: Skull Opened Successfully');
+        operationStatus.setAttribute('color', '#00ff88');
+      }
+
+    });
+
+  }
+});
+
+
+/* ================= RESET BUTTON ================= */
+
+if (resetButton) {
+  resetButton.addEventListener('click', function () {
+    location.reload();
+  });
+}
+
+</script>
+
+
+</body>
+</html>
